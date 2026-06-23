@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>Финансы семьи</title>
+
+<!-- Шрифты -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+<!-- Supabase JS SDK (CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Chart.js (CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+
+<style>
+/* ============================ ТОКЕНЫ / ТЕМА ============================ */
+:root{
+  --bg:#f5f6fb; --surface:#ffffff; --surface-2:#eef0f7; --surface-3:#e7eaf3;
+  --text:#1a1d29; --muted:#6b7280; --border:#e4e7f1;
+  --primary:#5b5bd6; --primary-ink:#4a4ac9; --on-primary:#ffffff;
+  --income:#16a34a; --expense:#e11d48; --accent:#f59e0b;
+  --shadow:0 1px 3px rgba(20,24,42,.06), 0 8px 24px rgba(20,24,42,.05);
+  --radius:16px; --radius-sm:11px;
+}
+[data-theme="dark"]{
+  --bg:#0e1016; --surface:#181b24; --surface-2:#20242f; --surface-3:#272c39;
+  --text:#e8eaf2; --muted:#9aa0b0; --border:#2a2f3c;
+  --primary:#7c7cf0; --primary-ink:#8f8ff5; --on-primary:#ffffff;
+  --income:#34d399; --expense:#fb7185; --accent:#fbbf24;
+  --shadow:0 1px 3px rgba(0,0,0,.3), 0 12px 30px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);
+  -webkit-font-smoothing:antialiased;line-height:1.45;
+}
+.num{font-family:'Space Grotesk','Inter',sans-serif;font-feature-settings:"tnum";letter-spacing:-.01em}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select,textarea{font-family:inherit;font-size:15px;color:var(--text)}
+h1,h2,h3{font-family:'Space Grotesk',sans-serif;font-weight:600;letter-spacing:-.02em}
+a{color:var(--primary);text-decoration:none}
+::selection{background:var(--primary);color:#fff}
+
+/* ============================ ОБЩИЕ ЭЛЕМЕНТЫ ============================ */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:11px 18px;border-radius:var(--radius-sm);font-weight:600;font-size:14.5px;
+  background:var(--surface-2);color:var(--text);transition:.15s;white-space:nowrap}
+.btn:hover{background:var(--surface-3)}
+.btn.primary{background:var(--primary);color:var(--on-primary)}
+.btn.primary:hover{background:var(--primary-ink)}
+.btn.ghost{background:transparent}
+.btn.ghost:hover{background:var(--surface-2)}
+.btn.danger{background:transparent;color:var(--expense)}
+.btn.danger:hover{background:color-mix(in srgb,var(--expense) 12%,transparent)}
+.btn.full{width:100%}
+.btn.sm{padding:7px 12px;font-size:13px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.input{width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm);
+  background:var(--surface);outline:none;transition:.15s}
+.input:focus{border-color:var(--primary)}
+select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.muted{color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
+  font-size:12.5px;font-weight:600;background:var(--surface-2)}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.row{display:flex;align-items:center;gap:12px}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.grow{flex:1;min-width:0}
+.ellipsis{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.income{color:var(--income)} .expense{color:var(--expense)}
+.hidden{display:none!important}
+.empty{text-align:center;padding:48px 20px;color:var(--muted)}
+.empty .ico{font-size:40px;display:block;margin-bottom:10px}
+
+/* ============================ AUTH ============================ */
+#auth-screen{min-height:100dvh;display:grid;place-items:center;padding:24px;
+  background:radial-gradient(120% 100% at 50% 0%, color-mix(in srgb,var(--primary) 14%,var(--bg)), var(--bg))}
+.auth-card{width:100%;max-width:400px;padding:32px}
+.brand{display:flex;align-items:center;gap:11px;margin-bottom:8px}
+.brand .logo{width:42px;height:42px;border-radius:12px;background:var(--primary);color:#fff;
+  display:grid;place-items:center;font-size:22px;box-shadow:0 6px 16px color-mix(in srgb,var(--primary) 40%,transparent)}
+.brand h1{font-size:21px}
+.auth-tabs{display:flex;gap:4px;background:var(--surface-2);padding:4px;border-radius:12px;margin:22px 0 20px}
+.auth-tabs button{flex:1;padding:9px;border-radius:9px;font-weight:600;font-size:14px;color:var(--muted)}
+.auth-tabs button.active{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.auth-msg{font-size:13.5px;padding:10px 12px;border-radius:10px;margin-bottom:14px}
+.auth-msg.err{background:color-mix(in srgb,var(--expense) 12%,transparent);color:var(--expense)}
+.auth-msg.ok{background:color-mix(in srgb,var(--income) 14%,transparent);color:var(--income)}
+
+/* ============================ КАРКАС ПРИЛОЖЕНИЯ ============================ */
+#app{display:none;min-height:100dvh}
+.shell{display:grid;grid-template-columns:230px 1fr;min-height:100dvh}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);
+  padding:20px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100dvh}
+.sidebar .brand{padding:0 8px 14px;margin-bottom:8px;border-bottom:1px solid var(--border)}
+.fam-switch{margin:6px 4px 14px;width:calc(100% - 8px)}
+.nav-item{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:11px;
+  font-weight:500;font-size:14.5px;color:var(--muted);transition:.12s;text-align:left;width:100%}
+.nav-item .ni-ico{font-size:18px;width:22px;text-align:center}
+.nav-item:hover{background:var(--surface-2);color:var(--text)}
+.nav-item.active{background:color-mix(in srgb,var(--primary) 12%,transparent);color:var(--primary)}
+.sidebar-foot{margin-top:auto;display:flex;flex-direction:column;gap:4px;padding-top:10px;border-top:1px solid var(--border)}
+.main{padding:26px 30px 40px;max-width:1080px;width:100%}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.page-head h2{font-size:25px}
+.page-head .sub{color:var(--muted);font-size:14px;margin-top:2px}
+
+/* верхняя панель (моб) */
+.topbar{display:none}
+
+/* нижняя навигация (моб) */
+.bottomnav{display:none}
+.fab{display:none}
+
+/* ============================ ДАШБОРД ============================ */
+.balance-ribbon{padding:24px 26px;background:linear-gradient(135deg,var(--primary),color-mix(in srgb,var(--primary) 60%,#000));
+  color:#fff;border-radius:var(--radius);box-shadow:0 12px 30px color-mix(in srgb,var(--primary) 35%,transparent);margin-bottom:18px}
+.balance-ribbon .lbl{font-size:13px;opacity:.85;font-weight:500}
+.balance-ribbon .amt{font-size:38px;font-weight:700;margin-top:2px;font-family:'Space Grotesk'}
+.balance-ribbon .meta{display:flex;gap:22px;margin-top:16px;flex-wrap:wrap}
+.balance-ribbon .meta div{font-size:13px;opacity:.92}
+.balance-ribbon .meta b{display:block;font-size:18px;font-family:'Space Grotesk';margin-top:1px}
+.grid{display:grid;gap:16px}
+.grid.kpi{grid-template-columns:repeat(3,1fr)}
+.kpi-card{padding:18px}
+.kpi-card .k-lbl{font-size:12.5px;color:var(--muted);font-weight:600}
+.kpi-card .k-val{font-size:24px;font-weight:700;margin-top:4px;font-family:'Space Grotesk'}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.chart-card{padding:18px}
+.chart-card h3{font-size:15px;margin-bottom:14px}
+.chart-wrap{position:relative;height:240px}
+
+/* ============================ СПИСКИ / СТРОКИ ============================ */
+.list{display:flex;flex-direction:column}
+.lrow{display:flex;align-items:center;gap:13px;padding:13px 16px;border-bottom:1px solid var(--border)}
+.lrow:last-child{border-bottom:none}
+.lrow:hover{background:var(--surface-2)}
+.ava{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:19px;flex:none}
+.lrow .t1{font-weight:600;font-size:14.5px}
+.lrow .t2{font-size:12.5px;color:var(--muted);margin-top:1px}
+.lrow .amt{font-weight:700;font-family:'Space Grotesk';white-space:nowrap}
+.date-sep{padding:14px 16px 6px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+
+/* фильтры */
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.filters .input{width:auto;min-width:130px;padding:9px 12px;font-size:13.5px}
+
+/* прогресс */
+.bar{height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden;margin-top:8px}
+.bar > i{display:block;height:100%;border-radius:99px;background:var(--primary);transition:width .4s}
+.bar.warn > i{background:var(--accent)} .bar.over > i{background:var(--expense)}
+
+/* карточки целей/бюджетов сеткой */
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+
+/* ============================ МОДАЛКА ============================ */
+.modal-bg{position:fixed;inset:0;background:rgba(10,12,20,.55);backdrop-filter:blur(3px);
+  z-index:80;display:none;align-items:flex-end;justify-content:center;padding:0}
+.modal-bg.show{display:flex}
+.modal{background:var(--surface);width:100%;max-width:480px;max-height:92dvh;overflow:auto;
+  border-radius:22px 22px 0 0;padding:22px 22px 26px;box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+.modal h3{font-size:19px;margin-bottom:16px}
+.modal-x{position:absolute;top:14px;right:16px}
+.seg{display:flex;gap:4px;background:var(--surface-2);padding:4px;border-radius:12px;margin-bottom:16px}
+.seg button{flex:1;padding:10px;border-radius:9px;font-weight:600;font-size:13.5px;color:var(--muted)}
+.seg button.active{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.seg button.active[data-v="expense"]{color:var(--expense)}
+.seg button.active[data-v="income"]{color:var(--income)}
+.amount-in{font-size:34px!important;font-weight:700;font-family:'Space Grotesk';text-align:center;padding:8px 0!important;border:none!important;border-bottom:2px solid var(--border)!important;border-radius:0!important}
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;max-height:200px;overflow:auto;margin-bottom:14px}
+.cat-chip{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border-radius:12px;
+  border:1.5px solid var(--border);background:var(--surface);font-size:11px;text-align:center;line-height:1.15}
+.cat-chip .ci{font-size:21px}
+.cat-chip.active{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 9%,transparent)}
+
+/* toast */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);z-index:120;
+  background:var(--text);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:14px;font-weight:500;
+  opacity:0;pointer-events:none;transition:.25s;box-shadow:0 8px 30px rgba(0,0,0,.3);max-width:90vw}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* spinner */
+.spin{width:34px;height:34px;border:3px solid var(--surface-3);border-top-color:var(--primary);
+  border-radius:50%;animation:sp 0.8s linear infinite;margin:40px auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* role badge */
+.role{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;text-transform:uppercase;letter-spacing:.03em}
+.role.owner{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.role.adult{background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary)}
+.role.child{background:var(--surface-2);color:var(--muted)}
+
+.code-box{font-family:'Space Grotesk';font-size:24px;font-weight:700;letter-spacing:.18em;
+  padding:14px;background:var(--surface-2);border-radius:12px;text-align:center;border:1.5px dashed var(--border)}
+
+/* ============================ АДАПТИВ ============================ */
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr}
+  .sidebar{display:none}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:14px 16px;background:var(--surface);border-bottom:1px solid var(--border);
+    position:sticky;top:0;z-index:40}
+  .topbar .brand h1{font-size:17px}
+  .topbar .logo{width:34px;height:34px;font-size:18px}
+  .main{padding:18px 16px 100px}
+  .charts{grid-template-columns:1fr}
+  .grid.kpi{grid-template-columns:1fr 1fr}
+  .balance-ribbon .amt{font-size:32px}
+  .modal{max-width:520px}
+  .bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:50;
+    background:var(--surface);border-top:1px solid var(--border);
+    padding:8px 6px calc(8px + env(safe-area-inset-bottom));justify-content:space-around}
+  .bn-item{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 10px;
+    font-size:10.5px;font-weight:600;color:var(--muted);min-width:56px}
+  .bn-item .ni-ico{font-size:20px}
+  .bn-item.active{color:var(--primary)}
+  .fab{display:grid;place-items:center;position:fixed;bottom:74px;right:18px;z-index:55;
+    width:58px;height:58px;border-radius:18px;background:var(--primary);color:#fff;font-size:30px;
+    box-shadow:0 10px 26px color-mix(in srgb,var(--primary) 50%,transparent)}
+  .page-head h2{font-size:22px}
+  .modal-bg{align-items:flex-end}
+}
+@media (min-width:861px){
+  .modal-bg{align-items:center;padding:24px}
+  .modal{border-radius:22px}
+}
+</style>
+</head>
+<body>
+
+<!-- ============================ ЭКРАН АВТОРИЗАЦИИ ============================ -->
+<div id="auth-screen">
+  <div class="card auth-card">
+    <div class="brand">
+      <div class="logo">₽</div>
+      <div><h1>Финансы семьи</h1><div class="muted" style="font-size:13px">Учёт доходов и расходов</div></div>
+    </div>
+    <div class="auth-tabs">
+      <button id="tab-login" class="active" onclick="switchAuth('login')">Вход</button>
+      <button id="tab-signup" onclick="switchAuth('signup')">Регистрация</button>
+    </div>
+    <div id="auth-msg"></div>
+    <div class="field" id="name-field" style="display:none">
+      <label>Имя</label><input id="au-name" class="input" placeholder="Как вас зовут" autocomplete="name">
+    </div>
+    <div class="field"><label>Email</label><input id="au-email" class="input" type="email" placeholder="you@mail.com" autocomplete="email"></div>
+    <div class="field"><label>Пароль</label><input id="au-pass" class="input" type="password" placeholder="Минимум 6 символов" autocomplete="current-password"></div>
+    <button id="au-submit" class="btn primary full" onclick="doAuth()">Войти</button>
+  </div>
+</div>
+
+<!-- ============================ ОНБОРДИНГ (нет семьи) ============================ -->
+<div id="onboarding" style="display:none;min-height:100dvh;place-items:center;padding:24px">
+  <div class="card auth-card" style="display:grid">
+    <div class="brand"><div class="logo">👨‍👩‍👧</div><div><h1>Почти готово</h1></div></div>
+    <p class="muted" style="margin:6px 0 18px;font-size:14px">Создайте семью или присоединитесь к существующей по коду приглашения.</p>
+    <div class="auth-tabs">
+      <button id="ob-tab-create" class="active" onclick="switchOnboard('create')">Создать</button>
+      <button id="ob-tab-join" onclick="switchOnboard('join')">Присоединиться</button>
+    </div>
+    <div id="ob-msg"></div>
+    <div id="ob-create">
+      <div class="field"><label>Название семьи</label><input id="ob-name" class="input" placeholder="Например, Семья Ивановых"></div>
+      <div class="field"><label>Основная валюта</label>
+        <select id="ob-cur" class="input">
+          <option value="USD">USD — доллар</option><option value="EUR">EUR — евро</option>
+          <option value="UZS">UZS — сум</option><option value="RUB">RUB — рубль</option>
+          <option value="KZT">KZT — тенге</option><option value="GBP">GBP — фунт</option>
+        </select>
+      </div>
+      <button class="btn primary full" onclick="createFamily()">Создать семью</button>
+    </div>
+    <div id="ob-join" style="display:none">
+      <div class="field"><label>Код приглашения</label><input id="ob-code" class="input" placeholder="ABCD1234" style="letter-spacing:.1em;text-transform:uppercase"></div>
+      <div class="field"><label>Ваше имя в семье</label><input id="ob-dname" class="input" placeholder="Как вас показывать"></div>
+      <button class="btn primary full" onclick="joinFamily()">Присоединиться</button>
+    </div>
+    <button class="btn ghost full" style="margin-top:14px" onclick="signOut()">Выйти из аккаунта</button>
+  </div>
+</div>
+
+<!-- ============================ ОСНОВНОЕ ПРИЛОЖЕНИЕ ============================ -->
+<div id="app">
+  <div class="shell">
+    <!-- Сайдбар (десктоп) -->
+    <aside class="sidebar">
+      <div class="brand"><div class="logo">₽</div><div><h1 style="font-size:17px">Финансы</h1></div></div>
+      <select id="fam-switch" class="input fam-switch" onchange="onFamilyChange(this.value)"></select>
+      <button class="nav-item active" data-view="dashboard" onclick="go('dashboard')"><span class="ni-ico">📊</span>Обзор</button>
+      <button class="nav-item" data-view="transactions" onclick="go('transactions')"><span class="ni-ico">🧾</span>Операции</button>
+      <button class="nav-item" data-view="budgets" onclick="go('budgets')"><span class="ni-ico">🎯</span>Бюджеты</button>
+      <button class="nav-item" data-view="goals" onclick="go('goals')"><span class="ni-ico">🏖️</span>Цели</button>
+      <button class="nav-item" data-view="accounts" onclick="go('accounts')"><span class="ni-ico">💳</span>Счета</button>
+      <button class="nav-item" data-view="categories" onclick="go('categories')"><span class="ni-ico">🗂️</span>Категории</button>
+      <button class="nav-item" data-view="family" onclick="go('family')"><span class="ni-ico">👥</span>Семья</button>
+      <div class="sidebar-foot">
+        <button class="btn primary" onclick="openTx()">＋ Добавить</button>
+        <button class="nav-item" data-view="settings" onclick="go('settings')"><span class="ni-ico">⚙️</span>Настройки</button>
+      </div>
+    </aside>
+
+    <!-- Верхняя панель (моб) -->
+    <header class="topbar">
+      <div class="brand"><div class="logo">₽</div><h1 id="top-fam">Финансы</h1></div>
+      <button class="btn ghost sm" onclick="toggleTheme()" id="theme-btn">🌙</button>
+    </header>
+
+    <main class="main" id="view"></main>
+  </div>
+
+  <!-- Нижняя навигация (моб) -->
+  <nav class="bottomnav">
+    <button class="bn-item active" data-view="dashboard" onclick="go('dashboard')"><span class="ni-ico">📊</span>Обзор</button>
+    <button class="bn-item" data-view="transactions" onclick="go('transactions')"><span class="ni-ico">🧾</span>Операции</button>
+    <button class="bn-item" data-view="budgets" onclick="go('budgets')"><span class="ni-ico">🎯</span>Бюджеты</button>
+    <button class="bn-item" data-view="settings" onclick="go('settings')"><span class="ni-ico">⚙️</span>Ещё</button>
+  </nav>
+  <button class="fab" onclick="openTx()">＋</button>
+</div>
+
+<!-- Контейнер модалок -->
+<div class="modal-bg" id="modal-bg"><div class="modal" id="modal-body"></div></div>
+<div id="toast"></div>
+
+<script>
+/* =====================================================================
+   КОНФИГ — вставьте сюда данные своего проекта Supabase
+   (Project Settings → API → Project URL и anon public key)
+   ===================================================================== */
+const SUPABASE_URL = 'https://eprxupgoehcuhbylqiaj.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_3ziOy2HWZJxvtSdGwL55_A_QsJOsk0W';
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* =====================================================================
+   ГЛОБАЛЬНОЕ СОСТОЯНИЕ
+   ===================================================================== */
+const S = {
+  user:null, profile:null,
+  families:[], famId:null, family:null, role:'adult',
+  members:[], accounts:[], categories:[], transactions:[], budgets:[], goals:[], tags:[],
+  view:'dashboard',
+  filters:{ period:'thisMonth', account:'', member:'', category:'', type:'' },
+  charts:{}
+};
+const CUR_SYMBOLS={USD:'$',EUR:'€',UZS:'сум',RUB:'₽',KZT:'₸',GBP:'£'};
+
+/* =====================================================================
+   УТИЛИТЫ
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const esc = s => (s??'').toString().replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function money(v, cur){
+  cur = cur || (S.family?.base_currency || 'USD');
+  const n = Number(v||0);
+  const s = n.toLocaleString('ru-RU',{minimumFractionDigits:0,maximumFractionDigits:2});
+  return s + ' ' + (CUR_SYMBOLS[cur]||cur);
+}
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
+function fmtDate(d){ return new Date(d).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'}); }
+function dateGroup(d){
+  const t=new Date(); const x=new Date(d);
+  const today=t.toISOString().slice(0,10), y=new Date(t.getTime()-864e5).toISOString().slice(0,10);
+  const k=new Date(d).toISOString().slice(0,10);
+  if(k===today) return 'Сегодня'; if(k===y) return 'Вчера';
+  return x.toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+}
+function monthBounds(date=new Date()){
+  const s=new Date(date.getFullYear(),date.getMonth(),1);
+  const e=new Date(date.getFullYear(),date.getMonth()+1,0);
+  return [s.toISOString().slice(0,10), e.toISOString().slice(0,10)];
+}
+function memberName(uid){
+  const m=S.members.find(x=>x.user_id===uid);
+  return m ? (m.display_name||m.profile?.full_name||'Участник') : '—';
+}
+function isChild(){ return S.role==='child'; }
+function canEdit(){ return S.role==='owner'||S.role==='adult'; }
+function catById(id){ return S.categories.find(c=>c.id===id); }
+function accById(id){ return S.accounts.find(a=>a.id===id); }
+// все id категории вместе с её подкатегориями
+function catWithChildren(id){
+  const ids=[id]; S.categories.forEach(c=>{ if(c.parent_id===id) ids.push(c.id); }); return ids;
+}
+
+/* =====================================================================
+   АВТОРИЗАЦИЯ
+   ===================================================================== */
+let authMode='login';
+function switchAuth(m){
+  authMode=m;
+  $('#tab-login').classList.toggle('active',m==='login');
+  $('#tab-signup').classList.toggle('active',m==='signup');
+  $('#name-field').style.display = m==='signup'?'flex':'none';
+  $('#au-submit').textContent = m==='signup'?'Создать аккаунт':'Войти';
+  $('#auth-msg').innerHTML='';
+}
+function authMsg(text,type){ $('#auth-msg').innerHTML = text?`<div class="auth-msg ${type}">${esc(text)}</div>`:''; }
+
+async function doAuth(){
+  const email=$('#au-email').value.trim(), pass=$('#au-pass').value, name=$('#au-name').value.trim();
+  if(!email||!pass) return authMsg('Введите email и пароль','err');
+  $('#au-submit').disabled=true; $('#au-submit').textContent='Подождите…';
+  try{
+    if(authMode==='signup'){
+      const {error}=await sb.auth.signUp({email,password:pass,options:{data:{full_name:name||email.split('@')[0]}}});
+      if(error) throw error;
+      authMsg('Аккаунт создан. Если включено подтверждение email — проверьте почту, иначе входим…','ok');
+      const {error:e2}=await sb.auth.signInWithPassword({email,password:pass});
+      if(e2){ $('#au-submit').disabled=false; return; }
+    } else {
+      const {error}=await sb.auth.signInWithPassword({email,password:pass});
+      if(error) throw error;
+    }
+    await boot();
+  }catch(e){ authMsg(translateErr(e.message),'err'); }
+  $('#au-submit').disabled=false; $('#au-submit').textContent=authMode==='signup'?'Создать аккаунт':'Войти';
+}
+function translateErr(m){
+  if(/invalid login/i.test(m)) return 'Неверный email или пароль';
+  if(/already registered/i.test(m)) return 'Этот email уже зарегистрирован';
+  if(/at least 6/i.test(m)||/password/i.test(m)) return 'Пароль должен быть не короче 6 символов';
+  if(/not confirmed/i.test(m)) return 'Email не подтверждён. Проверьте почту.';
+  return m;
+}
+async function signOut(){ await sb.auth.signOut(); location.reload(); }
+
+/* =====================================================================
+   ОНБОРДИНГ
+   ===================================================================== */
+function switchOnboard(m){
+  $('#ob-tab-create').classList.toggle('active',m==='create');
+  $('#ob-tab-join').classList.toggle('active',m==='join');
+  $('#ob-create').style.display=m==='create'?'block':'none';
+  $('#ob-join').style.display=m==='join'?'block':'none';
+  $('#ob-msg').innerHTML='';
+}
+async function createFamily(){
+  const name=$('#ob-name').value.trim(), cur=$('#ob-cur').value;
+  if(!name) return ($('#ob-msg').innerHTML='<div class="auth-msg err">Введите название</div>');
+  const {data,error}=await sb.rpc('create_family',{p_name:name,p_currency:cur});
+  if(error) return ($('#ob-msg').innerHTML=`<div class="auth-msg err">${esc(error.message)}</div>`);
+  S.famId=data; localStorage.setItem('famId',data); await boot();
+}
+async function joinFamily(){
+  const code=$('#ob-code').value.trim(), dname=$('#ob-dname').value.trim();
+  if(!code) return ($('#ob-msg').innerHTML='<div class="auth-msg err">Введите код</div>');
+  const {data,error}=await sb.rpc('join_family',{p_code:code,p_display_name:dname||null});
+  if(error) return ($('#ob-msg').innerHTML=`<div class="auth-msg err">${esc(error.message)}</div>`);
+  S.famId=data; localStorage.setItem('famId',data); await boot();
+}
+
+/* =====================================================================
+   ЗАГРУЗКА ДАННЫХ
+   ===================================================================== */
+async function boot(){
+  const {data:{user}}=await sb.auth.getUser();
+  if(!user){ showScreen('auth'); return; }
+  S.user=user;
+
+  // профиль
+  const {data:prof}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();
+  S.profile=prof||{id:user.id,full_name:user.email};
+
+  // семьи пользователя
+  const {data:mems}=await sb.from('family_members').select('family_id, role, families(id,name,base_currency,invite_code,created_by)').eq('user_id',user.id);
+  S.families=(mems||[]).filter(m=>m.families).map(m=>({...m.families, role:m.role}));
+  if(!S.families.length){ showScreen('onboarding'); return; }
+
+  // выбор текущей семьи
+  const saved=localStorage.getItem('famId');
+  S.famId = (S.famId && S.families.find(f=>f.id===S.famId)?.id)
+         || (saved && S.families.find(f=>f.id===saved)?.id)
+         || S.families[0].id;
+  localStorage.setItem('famId',S.famId);
+
+  showScreen('app');
+  await loadFamily();
+}
+
+async function loadFamily(){
+  S.family=S.families.find(f=>f.id===S.famId);
+  S.role=S.family.role;
+  renderFamilySwitch();
+  $('#top-fam').textContent=S.family.name;
+  $('#view').innerHTML='<div class="spin"></div>';
+
+  const fid=S.famId;
+  const [members,accounts,categories,transactions,budgets,goals,tags]=await Promise.all([
+    sb.from('family_members').select('id,user_id,role,display_name, profiles(full_name,email,avatar_color)').eq('family_id',fid),
+    sb.from('accounts').select('*').eq('family_id',fid).eq('archived',false).order('created_at'),
+    sb.from('categories').select('*').eq('family_id',fid).order('sort'),
+    sb.from('transactions').select('*').eq('family_id',fid).order('occurred_at',{ascending:false}).order('created_at',{ascending:false}).limit(500),
+    sb.from('budgets').select('*').eq('family_id',fid),
+    sb.from('goals').select('*').eq('family_id',fid).order('created_at'),
+    sb.from('tags').select('*').eq('family_id',fid)
+  ]);
+  S.members=(members.data||[]).map(m=>({...m,profile:m.profiles}));
+  S.accounts=accounts.data||[];
+  S.categories=categories.data||[];
+  S.transactions=transactions.data||[];
+  S.budgets=budgets.data||[];
+  S.goals=goals.data||[];
+  S.tags=tags.data||[];
+  render();
+}
+
+function renderFamilySwitch(){
+  const sel=$('#fam-switch');
+  sel.innerHTML=S.families.map(f=>`<option value="${f.id}" ${f.id===S.famId?'selected':''}>${esc(f.name)}</option>`).join('');
+}
+async function onFamilyChange(id){ S.famId=id; localStorage.setItem('famId',id); await loadFamily(); }
+
+function showScreen(s){
+  $('#auth-screen').style.display = s==='auth'?'grid':'none';
+  $('#onboarding').style.display  = s==='onboarding'?'grid':'none';
+  $('#app').style.display         = s==='app'?'block':'none';
+}
+
+/* =====================================================================
+   НАВИГАЦИЯ + РЕНДЕР
+   ===================================================================== */
+function go(v){
+  S.view=v;
+  document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view===v));
+  render();
+  window.scrollTo(0,0);
+}
+function render(){
+  const map={dashboard:viewDashboard,transactions:viewTransactions,budgets:viewBudgets,
+    goals:viewGoals,accounts:viewAccounts,categories:viewCategories,family:viewFamily,settings:viewSettings};
+  ($('#view').innerHTML='', (map[S.view]||viewDashboard)());
+}
+
+/* ---------- фильтрация транзакций по текущим фильтрам ---------- */
+function filteredTx(){
+  let tx=[...S.transactions];
+  const f=S.filters;
+  if(f.period==='thisMonth'){ const [a,b]=monthBounds(); tx=tx.filter(t=>t.occurred_at>=a&&t.occurred_at<=b); }
+  else if(f.period==='lastMonth'){ const d=new Date(); d.setMonth(d.getMonth()-1); const [a,b]=monthBounds(d); tx=tx.filter(t=>t.occurred_at>=a&&t.occurred_at<=b); }
+  else if(f.period==='3m'){ const d=new Date(); d.setMonth(d.getMonth()-3); const a=d.toISOString().slice(0,10); tx=tx.filter(t=>t.occurred_at>=a); }
+  if(f.account) tx=tx.filter(t=>t.account_id===f.account||t.to_account_id===f.account);
+  if(f.member) tx=tx.filter(t=>t.author_id===f.member);
+  if(f.category){ const ids=catWithChildren(f.category); tx=tx.filter(t=>ids.includes(t.category_id)); }
+  if(f.type) tx=tx.filter(t=>t.type===f.type);
+  return tx;
+}
+
+/* =====================================================================
+   ЭКРАН: ДАШБОРД
+   ===================================================================== */
+function viewDashboard(){
+  const v=$('#view');
+  const totalBalance=S.accounts.reduce((s,a)=>s+Number(a.balance),0);
+  const [ma,mb]=monthBounds();
+  const month=S.transactions.filter(t=>t.occurred_at>=ma&&t.occurred_at<=mb);
+  const income=month.filter(t=>t.type==='income').reduce((s,t)=>s+Number(t.amount),0);
+  const expense=month.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0);
+
+  v.innerHTML=`
+    <div class="page-head"><div><h2>Обзор</h2><div class="sub">${esc(S.family.name)} · ${memberName(S.user.id)}</div></div></div>
+    <div class="balance-ribbon">
+      <div class="lbl">Общий баланс по счетам</div>
+      <div class="amt num">${money(totalBalance)}</div>
+      <div class="meta">
+        <div>Доходы за месяц<b class="num">${money(income)}</b></div>
+        <div>Расходы за месяц<b class="num">${money(expense)}</b></div>
+        <div>Чистый поток<b class="num">${income-expense>=0?'+':''}${money(income-expense)}</b></div>
+      </div>
+    </div>
+    <div class="grid kpi">
+      <div class="card kpi-card"><div class="k-lbl">Счетов</div><div class="k-val num">${S.accounts.length}</div></div>
+      <div class="card kpi-card"><div class="k-lbl">Операций за месяц</div><div class="k-val num">${month.length}</div></div>
+      <div class="card kpi-card"><div class="k-lbl">Участников</div><div class="k-val num">${S.members.length}</div></div>
+    </div>
+    <div class="charts">
+      <div class="card chart-card"><h3>Структура расходов · этот месяц</h3><div class="chart-wrap"><canvas id="ch-donut"></canvas></div></div>
+      <div class="card chart-card"><h3>Динамика по месяцам</h3><div class="chart-wrap"><canvas id="ch-bars"></canvas></div></div>
+    </div>
+    ${S.members.length>1?`<div class="card chart-card" style="margin-top:16px"><h3>Расходы по членам семьи · этот месяц</h3><div class="chart-wrap"><canvas id="ch-members"></canvas></div></div>`:''}
+  `;
+  drawDonut(month.filter(t=>t.type==='expense'));
+  drawBars();
+  if(S.members.length>1) drawMembers(month.filter(t=>t.type==='expense'));
+}
+
+function chartColors(){ const dark=document.documentElement.dataset.theme==='dark';
+  return {grid:dark?'#2a2f3c':'#e4e7f1', text:dark?'#9aa0b0':'#6b7280'}; }
+function killChart(id){ if(S.charts[id]){ S.charts[id].destroy(); delete S.charts[id]; } }
+
+function drawDonut(expenses){
+  killChart('donut');
+  const by={};
+  expenses.forEach(t=>{ const c=catById(t.category_id); const top=c?(c.parent_id?catById(c.parent_id):c):null;
+    const name=top?top.name:'Без категории'; const color=top?top.color:'#94a3b8';
+    if(!by[name]) by[name]={sum:0,color}; by[name].sum+=Number(t.amount); });
+  const labels=Object.keys(by); const data=labels.map(l=>by[l].sum); const colors=labels.map(l=>by[l].color);
+  const wrap=document.getElementById('ch-donut').parentElement;
+  if(!labels.length){ wrap.innerHTML='<div class="empty"><span class="ico">🍩</span>Пока нет расходов за этот месяц</div>'; return; }
+  const c=chartColors();
+  S.charts.donut=new Chart(document.getElementById('ch-donut'),{
+    type:'doughnut',
+    data:{labels,datasets:[{data,backgroundColor:colors,borderWidth:0,hoverOffset:6}]},
+    options:{maintainAspectRatio:false,cutout:'62%',
+      plugins:{legend:{position:'right',labels:{color:c.text,boxWidth:10,boxHeight:10,padding:10,font:{size:12}}},
+        tooltip:{callbacks:{label:x=>` ${x.label}: ${money(x.raw)}`}}}}
+  });
+}
+function drawBars(){
+  killChart('bars');
+  const months=[]; const now=new Date();
+  for(let i=5;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); months.push(d); }
+  const labels=months.map(d=>d.toLocaleDateString('ru-RU',{month:'short'}));
+  const inc=months.map(d=>{const[a,b]=monthBounds(d);return S.transactions.filter(t=>t.type==='income'&&t.occurred_at>=a&&t.occurred_at<=b).reduce((s,t)=>s+Number(t.amount),0);});
+  const exp=months.map(d=>{const[a,b]=monthBounds(d);return S.transactions.filter(t=>t.type==='expense'&&t.occurred_at>=a&&t.occurred_at<=b).reduce((s,t)=>s+Number(t.amount),0);});
+  const c=chartColors();
+  S.charts.bars=new Chart(document.getElementById('ch-bars'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Доходы',data:inc,backgroundColor:'#16a34a',borderRadius:6,maxBarThickness:18},
+      {label:'Расходы',data:exp,backgroundColor:'#e11d48',borderRadius:6,maxBarThickness:18}]},
+    options:{maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:c.text,boxWidth:10,font:{size:12}}},tooltip:{callbacks:{label:x=>` ${x.dataset.label}: ${money(x.raw)}`}}},
+      scales:{x:{grid:{display:false},ticks:{color:c.text}},y:{grid:{color:c.grid},ticks:{color:c.text,callback:v=>v>=1000?(v/1000)+'k':v}}}}
+  });
+}
+function drawMembers(expenses){
+  killChart('members');
+  const by={}; S.members.forEach(m=>by[m.user_id]=0);
+  expenses.forEach(t=>{ if(t.author_id in by) by[t.author_id]+=Number(t.amount); });
+  const labels=S.members.map(m=>memberName(m.user_id));
+  const data=S.members.map(m=>by[m.user_id]);
+  const c=chartColors();
+  S.charts.members=new Chart(document.getElementById('ch-members'),{
+    type:'bar',
+    data:{labels,datasets:[{data,backgroundColor:'#5b5bd6',borderRadius:6,maxBarThickness:34}]},
+    options:{maintainAspectRatio:false,indexAxis:'y',
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+money(x.raw)}}},
+      scales:{x:{grid:{color:c.grid},ticks:{color:c.text}},y:{grid:{display:false},ticks:{color:c.text}}}}
+  });
+}
+
+/* =====================================================================
+   ЭКРАН: ОПЕРАЦИИ
+   ===================================================================== */
+function viewTransactions(){
+  const v=$('#view'); const f=S.filters;
+  const accOpts=`<option value="">Все счета</option>`+S.accounts.map(a=>`<option value="${a.id}" ${f.account===a.id?'selected':''}>${esc(a.icon)} ${esc(a.name)}</option>`).join('');
+  const memOpts= isChild()?'':`<select class="input" onchange="setFilter('member',this.value)"><option value="">Все участники</option>${S.members.map(m=>`<option value="${m.user_id}" ${f.member===m.user_id?'selected':''}>${esc(memberName(m.user_id))}</option>`).join('')}</select>`;
+  const tops=S.categories.filter(c=>!c.parent_id);
+  const catOpts=`<option value="">Все категории</option>`+tops.map(c=>`<option value="${c.id}" ${f.category===c.id?'selected':''}>${esc(c.icon)} ${esc(c.name)}</option>`).join('');
+
+  v.innerHTML=`
+    <div class="page-head"><div><h2>Операции</h2><div class="sub">${isChild()?'Видны только ваши операции':'Все операции семьи'}</div></div>
+      <button class="btn primary" onclick="openTx()">＋ Добавить</button></div>
+    <div class="filters">
+      <select class="input" onchange="setFilter('period',this.value)">
+        <option value="thisMonth" ${f.period==='thisMonth'?'selected':''}>Этот месяц</option>
+        <option value="lastMonth" ${f.period==='lastMonth'?'selected':''}>Прошлый месяц</option>
+        <option value="3m" ${f.period==='3m'?'selected':''}>3 месяца</option>
+        <option value="all" ${f.period==='all'?'selected':''}>За всё время</option>
+      </select>
+      <select class="input" onchange="setFilter('type',this.value)">
+        <option value="">Все типы</option>
+        <option value="expense" ${f.type==='expense'?'selected':''}>Расходы</option>
+        <option value="income" ${f.type==='income'?'selected':''}>Доходы</option>
+        <option value="transfer" ${f.type==='transfer'?'selected':''}>Переводы</option>
+      </select>
+      <select class="input" onchange="setFilter('account',this.value)">${accOpts}</select>
+      <select class="input" onchange="setFilter('category',this.value)">${catOpts}</select>
+      ${memOpts}
+    </div>
+    <div class="card list" id="tx-list"></div>`;
+  renderTxList();
+}
+function setFilter(k,val){ S.filters[k]=val; if(S.view==='transactions') renderTxList(); }
+
+function renderTxList(){
+  const tx=filteredTx(); const box=$('#tx-list');
+  if(!tx.length){ box.innerHTML='<div class="empty"><span class="ico">🧾</span>Нет операций по выбранным фильтрам</div>'; return; }
+  let html=''; let lastGroup='';
+  tx.forEach(t=>{
+    const g=dateGroup(t.occurred_at);
+    if(g!==lastGroup){ html+=`<div class="date-sep">${esc(g)}</div>`; lastGroup=g; }
+    const cat=catById(t.category_id); const acc=accById(t.account_id);
+    let icon,color,title,sign,amtClass;
+    if(t.type==='transfer'){ icon='🔄'; color='#64748b'; title='Перевод'; sign=''; amtClass=''; }
+    else { icon=cat?cat.icon:'📦'; color=cat?cat.color:'#94a3b8'; title=cat?cat.name:'Без категории';
+      sign=t.type==='income'?'+':'−'; amtClass=t.type==='income'?'income':'expense'; }
+    const sub=[];
+    if(t.merchant) sub.push(esc(t.merchant));
+    sub.push(esc(acc?acc.name:'—'));
+    if(!isChild()&&S.members.length>1) sub.push(esc(memberName(t.author_id)));
+    if(t.note) sub.push(esc(t.note));
+    html+=`<div class="lrow" onclick="openTx('${t.id}')">
+      <div class="ava" style="background:${color}22;color:${color}">${icon}</div>
+      <div class="grow"><div class="t1 ellipsis">${esc(title)}</div><div class="t2 ellipsis">${sub.join(' · ')}</div></div>
+      <div class="amt num ${amtClass}">${sign}${money(t.amount,t.currency)}</div>
+    </div>`;
+  });
+  box.innerHTML=html;
+}
+
+/* =====================================================================
+   МОДАЛКА: ДОБАВИТЬ / РЕДАКТИРОВАТЬ ОПЕРАЦИЮ
+   ===================================================================== */
+let txDraft={};
+function openTx(id){
+  if(!S.accounts.length){ toast('Сначала создайте счёт'); go('accounts'); return; }
+  const ex=id?S.transactions.find(t=>t.id===id):null;
+  txDraft = ex ? {...ex} : {type:'expense',amount:'',category_id:null,account_id:S.accounts[0].id,
+    to_account_id:null,occurred_at:new Date().toISOString().slice(0,10),merchant:'',note:'',currency:S.accounts[0].currency};
+  renderTxModal(!!ex, id);
+  showModal();
+}
+function renderTxModal(isEdit, id){
+  const d=txDraft;
+  const accOpt=(sel)=>S.accounts.map(a=>`<option value="${a.id}" ${a.id===sel?'selected':''}>${esc(a.icon)} ${esc(a.name)} · ${money(a.balance,a.currency)}</option>`).join('');
+  $('#modal-body').innerHTML=`
+    <button class="btn ghost sm modal-x" onclick="closeModal()">✕</button>
+    <h3>${isEdit?'Операция':'Новая операция'}</h3>
+    <div class="seg" id="tx-seg">
+      <button data-v="expense" class="${d.type==='expense'?'active':''}" onclick="txType('expense')">Расход</button>
+      <button data-v="income" class="${d.type==='income'?'active':''}" onclick="txType('income')">Доход</button>
+      <button data-v="transfer" class="${d.type==='transfer'?'active':''}" onclick="txType('transfer')">Перевод</button>
+    </div>
+    <input id="tx-amount" class="input amount-in num" inputmode="decimal" placeholder="0" value="${d.amount||''}">
+    <div id="tx-cat-wrap"></div>
+    <div class="field"><label>${d.type==='transfer'?'Со счёта':'Счёт'}</label>
+      <select id="tx-account" class="input">${accOpt(d.account_id)}</select></div>
+    <div class="field" id="tx-toacc-wrap" style="display:${d.type==='transfer'?'flex':'none'}">
+      <label>На счёт</label><select id="tx-toaccount" class="input">${accOpt(d.to_account_id||S.accounts[0].id)}</select></div>
+    <div class="field"><label>Дата</label><input id="tx-date" type="date" class="input" value="${d.occurred_at}"></div>
+    ${d.type!=='transfer'?`<div class="field"><label>Мерчант / место</label><input id="tx-merchant" class="input" placeholder="Например, Korzinka" value="${esc(d.merchant)}"></div>`:''}
+    <div class="field"><label>Комментарий</label><input id="tx-note" class="input" placeholder="Необязательно" value="${esc(d.note)}"></div>
+    <button class="btn primary full" onclick="saveTx('${id||''}')">${isEdit?'Сохранить':'Добавить'}</button>
+    ${isEdit?`<button class="btn danger full" style="margin-top:8px" onclick="deleteTx('${id}')">Удалить операцию</button>`:''}
+  `;
+  renderCatPicker();
+}
+function txType(t){ txDraft.type=t; txDraft.amount=$('#tx-amount').value;
+  document.querySelectorAll('#tx-seg button').forEach(b=>b.classList.toggle('active',b.dataset.v===t));
+  $('#tx-toacc-wrap').style.display=t==='transfer'?'flex':'none';
+  renderTxModal(!!txDraft.id, txDraft.id||''); }
+function renderCatPicker(){
+  const wrap=$('#tx-cat-wrap'); if(!wrap) return;
+  if(txDraft.type==='transfer'){ wrap.innerHTML=''; return; }
+  const kind=txDraft.type==='income'?'income':'expense';
+  const subs=S.categories.filter(c=>c.parent_id&&catById(c.parent_id)?.kind===kind);
+  const tops=S.categories.filter(c=>!c.parent_id&&c.kind===kind);
+  const items=subs.length?subs:tops; // показываем подкатегории, для доходов часто это листья
+  wrap.innerHTML=`<label style="font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em">Категория</label>
+    <div class="cat-grid">${items.map(c=>{const top=c.parent_id?catById(c.parent_id):c;
+      return `<button class="cat-chip ${txDraft.category_id===c.id?'active':''}" style="${txDraft.category_id===c.id?'':''}" onclick="pickCat('${c.id}')">
+        <span class="ci">${esc(c.icon||top?.icon||'📦')}</span><span>${esc(c.name)}</span></button>`;}).join('')}</div>`;
+}
+function pickCat(id){ txDraft.category_id=id; txDraft.amount=$('#tx-amount').value; renderCatPicker(); }
+
+async function saveTx(id){
+  const amount=parseFloat(($('#tx-amount').value||'').replace(',','.'));
+  if(!amount||amount<=0) return toast('Введите сумму');
+  const type=txDraft.type;
+  const account_id=$('#tx-account').value;
+  const acc=accById(account_id);
+  const payload={
+    family_id:S.famId, type, amount, currency:acc.currency, account_id,
+    to_account_id: type==='transfer'?$('#tx-toaccount').value:null,
+    category_id: type==='transfer'?null:txDraft.category_id,
+    author_id:S.user.id,
+    occurred_at:$('#tx-date').value,
+    merchant: type==='transfer'?null:($('#tx-merchant')?.value||null),
+    note: $('#tx-note').value||null
+  };
+  if(type!=='transfer'&&!payload.category_id) return toast('Выберите категорию');
+  if(type==='transfer'&&payload.account_id===payload.to_account_id) return toast('Счета должны отличаться');
+
+  let res;
+  if(id) res=await sb.from('transactions').update(payload).eq('id',id);
+  else res=await sb.from('transactions').insert(payload);
+  if(res.error) return toast('Ошибка: '+res.error.message);
+  closeModal(); toast(id?'Сохранено':'Добавлено'); await loadFamily();
+}
+async function deleteTx(id){
+  if(!confirm('Удалить операцию?')) return;
+  const {error}=await sb.from('transactions').delete().eq('id',id);
+  if(error) return toast('Ошибка: '+error.message);
+  closeModal(); toast('Удалено'); await loadFamily();
+}
+
+/* =====================================================================
+   ЭКРАН: БЮДЖЕТЫ
+   ===================================================================== */
+function budgetSpent(b){
+  const [a,bb]=monthBounds();
+  let tx=S.transactions.filter(t=>t.type==='expense'&&t.occurred_at>=a&&t.occurred_at<=bb);
+  if(b.category_id){ const ids=catWithChildren(b.category_id); tx=tx.filter(t=>ids.includes(t.category_id)); }
+  if(b.member_id) tx=tx.filter(t=>t.author_id===b.member_id);
+  return tx.reduce((s,t)=>s+Number(t.amount),0);
+}
+function viewBudgets(){
+  const v=$('#view');
+  v.innerHTML=`<div class="page-head"><div><h2>Бюджеты</h2><div class="sub">Месячные лимиты · ${new Date().toLocaleDateString('ru-RU',{month:'long'})}</div></div>
+    ${canEdit()?`<button class="btn primary" onclick="openBudget()">＋ Лимит</button>`:''}</div>
+    <div class="cards-grid" id="bud-grid"></div>`;
+  const grid=$('#bud-grid');
+  if(!S.budgets.length){ grid.innerHTML='<div class="empty" style="grid-column:1/-1"><span class="ico">🎯</span>Нет бюджетов. Задайте лимит по категории или участнику.</div>'; return; }
+  grid.innerHTML=S.budgets.map(b=>{
+    const spent=budgetSpent(b); const pct=Math.min(100,Math.round(spent/b.amount*100)); const real=Math.round(spent/b.amount*100);
+    const cat=b.category_id?catById(b.category_id):null;
+    const cls=real>=100?'over':real>=80?'warn':'';
+    const title=cat?`${cat.icon} ${cat.name}`:'Общий лимит';
+    const who=b.member_id?` · ${memberName(b.member_id)}`:'';
+    let warn=''; if(real>=100) warn=`<span class="pill" style="background:color-mix(in srgb,var(--expense) 14%,transparent);color:var(--expense)">Перерасход</span>`;
+      else if(real>=80) warn=`<span class="pill" style="background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)">Почти лимит</span>`;
+    return `<div class="card" style="padding:18px">
+      <div class="spread"><div class="t1" style="font-weight:600">${esc(title)}<span class="muted" style="font-weight:400">${esc(who)}</span></div>${warn}</div>
+      <div class="row" style="justify-content:space-between;margin-top:10px"><span class="num" style="font-weight:700;font-size:18px">${money(spent,b.currency)}</span><span class="muted num">из ${money(b.amount,b.currency)}</span></div>
+      <div class="bar ${cls}"><i style="width:${pct}%"></i></div>
+      <div class="spread" style="margin-top:10px"><span class="muted" style="font-size:12.5px">${real}% · осталось ${money(Math.max(0,b.amount-spent),b.currency)}</span>
+        ${canEdit()?`<button class="btn ghost sm" onclick="openBudget('${b.id}')">✏️</button>`:''}</div>
+    </div>`;
+  }).join('');
+}
+function openBudget(id){
+  const ex=id?S.budgets.find(b=>b.id===id):null;
+  const cats=S.categories.filter(c=>c.kind==='expense'&&!c.parent_id);
+  $('#modal-body').innerHTML=`
+    <button class="btn ghost sm modal-x" onclick="closeModal()">✕</button>
+    <h3>${ex?'Бюджет':'Новый лимит'}</h3>
+    <div class="field"><label>Категория</label><select id="b-cat" class="input"><option value="">Общий (все расходы)</option>
+      ${cats.map(c=>`<option value="${c.id}" ${ex?.category_id===c.id?'selected':''}>${esc(c.icon)} ${esc(c.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>Участник (необязательно)</label><select id="b-mem" class="input"><option value="">Вся семья</option>
+      ${S.members.map(m=>`<option value="${m.user_id}" ${ex?.member_id===m.user_id?'selected':''}>${esc(memberName(m.user_id))}</option>`).join('')}</select></div>
+    <div class="field"><label>Лимит в месяц</label><input id="b-amt" class="input num" inputmode="decimal" value="${ex?.amount||''}" placeholder="0"></div>
+    <button class="btn primary full" onclick="saveBudget('${id||''}')">${ex?'Сохранить':'Создать'}</button>
+    ${ex?`<button class="btn danger full" style="margin-top:8px" onclick="deleteBudget('${id}')">Удалить</button>`:''}`;
+  showModal();
+}
+async function saveBudget(id){
+  const amount=parseFloat(($('#b-amt').value||'').replace(',','.'));
+  if(!amount||amount<=0) return toast('Введите сумму лимита');
+  const payload={family_id:S.famId,category_id:$('#b-cat').value||null,member_id:$('#b-mem').value||null,
+    amount,currency:S.family.base_currency};
+  let res=id?await sb.from('budgets').update(payload).eq('id',id):await sb.from('budgets').insert(payload);
+  if(res.error) return toast('Ошибка: '+res.error.message);
+  closeModal(); toast('Готово'); await loadFamily();
+}
+async function deleteBudget(id){ if(!confirm('Удалить лимит?'))return;
+  const {error}=await sb.from('budgets').delete().eq('id',id); if(error)return toast(error.message);
+  closeModal(); await loadFamily(); }
+
+/* =====================================================================
+   ЭКРАН: ЦЕЛИ
+   ===================================================================== */
+function viewGoals(){
+  const v=$('#view');
+  v.innerHTML=`<div class="page-head"><div><h2>Цели и накопления</h2><div class="sub">Общие и личные</div></div>
+    ${canEdit()?`<button class="btn primary" onclick="openGoal()">＋ Цель</button>`:''}</div>
+    <div class="cards-grid" id="goal-grid"></div>`;
+  const grid=$('#goal-grid');
+  if(!S.goals.length){ grid.innerHTML='<div class="empty" style="grid-column:1/-1"><span class="ico">🏖️</span>Нет целей. Создайте, например, «Отпуск».</div>'; return; }
+  grid.innerHTML=S.goals.map(g=>{
+    const pct=Math.min(100,Math.round(g.current_amount/g.target_amount*100));
+    return `<div class="card" style="padding:18px">
+      <div class="spread"><div class="row"><div class="ava" style="background:${g.color}22;color:${g.color}">${esc(g.icon)}</div>
+        <div><div class="t1" style="font-weight:600">${esc(g.name)}</div><div class="t2 muted" style="font-size:12px">${g.is_shared?'Общая':'Личная'}${g.deadline?' · до '+fmtDate(g.deadline):''}</div></div></div></div>
+      <div class="row" style="justify-content:space-between;margin-top:12px"><span class="num" style="font-weight:700;font-size:18px">${money(g.current_amount,g.currency)}</span><span class="muted num">из ${money(g.target_amount,g.currency)}</span></div>
+      <div class="bar"><i style="width:${pct}%;background:${g.color}"></i></div>
+      <div class="spread" style="margin-top:12px"><span class="muted" style="font-size:12.5px">${pct}%</span>
+        <div class="row" style="gap:6px">${canEdit()?`<button class="btn sm" onclick="addFunds('${g.id}')">＋ Пополнить</button><button class="btn ghost sm" onclick="openGoal('${g.id}')">✏️</button>`:''}</div></div>
+    </div>`;
+  }).join('');
+}
+function openGoal(id){
+  const ex=id?S.goals.find(g=>g.id===id):null;
+  $('#modal-body').innerHTML=`
+    <button class="btn ghost sm modal-x" onclick="closeModal()">✕</button>
+    <h3>${ex?'Цель':'Новая цель'}</h3>
+    <div class="field"><label>Название</label><input id="g-name" class="input" value="${esc(ex?.name||'')}" placeholder="Отпуск, ремонт…"></div>
+    <div class="row" style="gap:10px">
+      <div class="field grow"><label>Цель (сумма)</label><input id="g-target" class="input num" inputmode="decimal" value="${ex?.target_amount||''}" placeholder="0"></div>
+      <div class="field grow"><label>Уже накоплено</label><input id="g-current" class="input num" inputmode="decimal" value="${ex?.current_amount||0}"></div>
+    </div>
+    <div class="field"><label>Иконка</label><input id="g-icon" class="input" value="${esc(ex?.icon||'🎯')}" maxlength="2"></div>
+    <div class="field"><label>Дедлайн (необязательно)</label><input id="g-deadline" type="date" class="input" value="${ex?.deadline||''}"></div>
+    <div class="field"><label>Тип</label><select id="g-shared" class="input"><option value="true" ${ex?.is_shared!==false?'selected':''}>Общая семейная</option><option value="false" ${ex?.is_shared===false?'selected':''}>Личная</option></select></div>
+    <button class="btn primary full" onclick="saveGoal('${id||''}')">${ex?'Сохранить':'Создать'}</button>
+    ${ex?`<button class="btn danger full" style="margin-top:8px" onclick="deleteGoal('${id}')">Удалить</button>`:''}`;
+  showModal();
+}
+async function saveGoal(id){
+  const name=$('#g-name').value.trim(); const target=parseFloat(($('#g-target').value||'').replace(',','.'));
+  if(!name||!target||target<=0) return toast('Заполните название и сумму');
+  const shared=$('#g-shared').value==='true';
+  const payload={family_id:S.famId,name,target_amount:target,current_amount:parseFloat(($('#g-current').value||'0').replace(',','.'))||0,
+    currency:S.family.base_currency,icon:$('#g-icon').value||'🎯',deadline:$('#g-deadline').value||null,
+    is_shared:shared,owner_id:shared?null:S.user.id,color:'#16a34a'};
+  let res=id?await sb.from('goals').update(payload).eq('id',id):await sb.from('goals').insert(payload);
+  if(res.error) return toast('Ошибка: '+res.error.message);
+  closeModal(); toast('Готово'); await loadFamily();
+}
+function addFunds(id){
+  const g=S.goals.find(x=>x.id===id);
+  $('#modal-body').innerHTML=`<button class="btn ghost sm modal-x" onclick="closeModal()">✕</button>
+    <h3>Пополнить «${esc(g.name)}»</h3>
+    <div class="field"><label>Сумма пополнения</label><input id="g-add" class="input amount-in num" inputmode="decimal" placeholder="0"></div>
+    <button class="btn primary full" onclick="confirmFunds('${id}')">Добавить к цели</button>`;
+  showModal();
+}
+async function confirmFunds(id){
+  const g=S.goals.find(x=>x.id===id); const add=parseFloat(($('#g-add').value||'').replace(',','.'));
+  if(!add||add<=0) return toast('Введите сумму');
+  const {error}=await sb.from('goals').update({current_amount:Number(g.current_amount)+add}).eq('id',id);
+  if(error) return toast(error.message); closeModal(); toast('Цель пополнена'); await loadFamily();
+}
+async function deleteGoal(id){ if(!confirm('Удалить цель?'))return;
+  const {error}=await sb.from('goals').delete().eq('id',id); if(error)return toast(error.message);
+  closeModal(); await loadFamily(); }
+
+/* =====================================================================
+   ЭКРАН: СЧЕТА
+   ===================================================================== */
+function viewAccounts(){
+  const v=$('#view');
+  v.innerHTML=`<div class="page-head"><div><h2>Счета</h2><div class="sub">Наличные, карты и накопления</div></div>
+    ${canEdit()?`<button class="btn primary" onclick="openAccount()">＋ Счёт</button>`:''}</div>
+    <div class="card list" id="acc-list"></div>`;
+  const box=$('#acc-list');
+  if(!S.accounts.length){ box.innerHTML='<div class="empty"><span class="ico">💳</span>Нет счетов. Добавьте первый.</div>'; return; }
+  box.innerHTML=S.accounts.map(a=>{
+    const typeName={cash:'Наличные',card:'Карта',savings:'Накопления'}[a.type];
+    return `<div class="lrow" onclick="${canEdit()?`openAccount('${a.id}')`:''}">
+      <div class="ava" style="background:${a.color}22;color:${a.color}">${esc(a.icon)}</div>
+      <div class="grow"><div class="t1">${esc(a.name)}</div><div class="t2">${typeName}${a.is_shared?' · общий':''}</div></div>
+      <div class="amt num" style="color:${Number(a.balance)<0?'var(--expense)':'var(--text)'}">${money(a.balance,a.currency)}</div>
+    </div>`;
+  }).join('');
+}
+function openAccount(id){
+  const ex=id?S.accounts.find(a=>a.id===id):null;
+  const curOpts=['USD','EUR','UZS','RUB','KZT','GBP'].map(c=>`<option ${(ex?.currency||S.family.base_currency)===c?'selected':''}>${c}</option>`).join('');
+  $('#modal-body').innerHTML=`
+    <button class="btn ghost sm modal-x" onclick="closeModal()">✕</button>
+    <h3>${ex?'Счёт':'Новый счёт'}</h3>
+    <div class="field"><label>Название</label><input id="a-name" class="input" value="${esc(ex?.name||'')}" placeholder="Карта, копилка…"></div>
+    <div class="row" style="gap:10px">
+      <div class="field grow"><label>Тип</label><select id="a-type" class="input">
+        <option value="card" ${ex?.type==='card'?'selected':''}>Карта</option>
+        <option value="cash" ${ex?.type==='cash'?'selected':''}>Наличные</option>
+        <option value="savings" ${ex?.type==='savings'?'selected':''}>Накопления</option></select></div>
+      <div class="field grow"><label>Валюта</label><select id="a-cur" class="input">${curOpts}</select></div>
+    </div>
+    <div class="row" style="gap:10px">
+      <div class="field grow"><label>Иконка</label><input id="a-icon" class="input" value="${esc(ex?.icon||'💳')}" maxlength="2"></div>
+      <div class="field grow"><label>${ex?'Текущий баланс':'Начальный баланс'}</label><input id="a-bal" class="input num" inputmode="decimal" value="${ex?.balance??0}"></div>
+    </div>
+    <div class="field"><label>Доступ</label><select id="a-shared" class="input">
+      <option value="true" ${ex?.is_shared?'selected':''}>Общий семейный</option>
+      <option value="false" ${ex&&!ex.is_shared?'selected':''}>Личный</option></select></div>
+    <button class="btn primary full" onclick="saveAccount('${id||''}')">${ex?'Сохранить':'Создать'}</button>
+    ${ex?`<button class="btn danger full" style="margin-top:8px" onclick="archiveAccount('${id}')">Архивировать</button>`:''}`;
+  showModal();
+}
+async function saveAccount(id){
+  const name=$('#a-name').value.trim(); if(!name) return toast('Введите название');
+  const shared=$('#a-shared').value==='true';
+  const payload={family_id:S.famId,name,type:$('#a-type').value,currency:$('#a-cur').value,
+    balance:parseFloat(($('#a-bal').value||'0').replace(',','.'))||0,is_shared:shared,
+    owner_id:shared?null:S.user.id,icon:$('#a-icon').value||'💳',color:'#5b5bd6'};
+  let res=id?await sb.from('accounts').update(payload).eq('id',id):await sb.from('accounts').insert(payload);
+  if(res.error) return toast('Ошибка: '+res.error.message);
+  closeModal(); toast('Готово'); await loadFamily();
+}
+async function archiveAccount(id){ if(!confirm('Архивировать счёт? Операции сохранятся.'))return;
+  const {error}=await sb.from('accounts').update({archived:true}).eq('id',id);
+  if(error)return toast(error.message); closeModal(); await loadFamily(); }
+
+/* =====================================================================
+   ЭКРАН: КАТЕГОРИИ
+   ===================================================================== */
+function viewCategories(){
+  const v=$('#view');
+  const tops=S.categories.filter(c=>!c.parent_id);
+  v.innerHTML=`<div class="page-head"><div><h2>Категории</h2><div class="sub">Иерархия категория → подкатегория</div></div>
+    ${canEdit()?`<button class="btn primary" onclick="openCat()">＋ Категория</button>`:''}</div>
+    <div class="cards-grid">${tops.map(c=>{
+      const subs=S.categories.filter(s=>s.parent_id===c.id);
+      return `<div class="card" style="padding:16px">
+        <div class="spread"><div class="row"><div class="ava" style="background:${c.color}22;color:${c.color}">${esc(c.icon)}</div>
+          <div><div class="t1" style="font-weight:600">${esc(c.name)}</div><div class="t2 muted" style="font-size:11.5px">${c.kind==='income'?'Доход':'Расход'}</div></div></div>
+          ${canEdit()?`<button class="btn ghost sm" onclick="openCat('${c.id}')">✏️</button>`:''}</div>
+        <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:6px">
+          ${subs.map(s=>`<span class="pill" ${canEdit()?`onclick="openCat('${s.id}')" style="cursor:pointer"`:''}>${esc(s.name)}</span>`).join('')||'<span class="muted" style="font-size:12px">Нет подкатегорий</span>'}
+          ${canEdit()?`<span class="pill" style="cursor:pointer;border:1px dashed var(--border)" onclick="openCat(null,'${c.id}')">＋</span>`:''}
+        </div></div>`;
+    }).join('')}</div>`;
+}
+function openCat(id, parentId){
+  const ex=id?catById(id):null;
+  const parents=S.categories.filter(c=>!c.parent_id);
+  $('#modal-body').innerHTML=`
+    <button class="btn ghost sm modal-x" onclick="closeModal()">✕</button>
+    <h3>${ex?'Категория':'Новая категория'}</h3>
+    <div class="field"><label>Название</label><input id="c-name" class="input" value="${esc(ex?.name||'')}"></div>
+    <div class="row" style="gap:10px">
+      <div class="field grow"><label>Иконка</label><input id="c-icon" class="input" value="${esc(ex?.icon||'📦')}" maxlength="2"></div>
+      <div class="field grow"><label>Цвет</label><input id="c-color" type="color" class="input" style="height:46px;padding:4px" value="${ex?.color||'#94a3b8'}"></div>
+    </div>
+    <div class="field"><label>Тип</label><select id="c-kind" class="input" ${ex?.parent_id||parentId?'disabled':''}>
+      <option value="expense" ${ex?.kind!=='income'?'selected':''}>Расход</option>
+      <option value="income" ${ex?.kind==='income'?'selected':''}>Доход</option></select></div>
+    <div class="field"><label>Родительская категория</label><select id="c-parent" class="input">
+      <option value="">— Это основная категория —</option>
+      ${parents.filter(p=>p.id!==id).map(p=>`<option value="${p.id}" ${(ex?.parent_id||parentId)===p.id?'selected':''}>${esc(p.icon)} ${esc(p.name)}</option>`).join('')}</select></div>
+    <button class="btn primary full" onclick="saveCat('${id||''}')">${ex?'Сохранить':'Создать'}</button>
+    ${ex?`<button class="btn danger full" style="margin-top:8px" onclick="deleteCat('${id}')">Удалить</button>`:''}`;
+  showModal();
+}
+async function saveCat(id){
+  const name=$('#c-name').value.trim(); if(!name) return toast('Введите название');
+  const parent=$('#c-parent').value||null;
+  const kind=parent?catById(parent).kind:$('#c-kind').value;
+  const payload={family_id:S.famId,name,icon:$('#c-icon').value||'📦',color:$('#c-color').value,kind,parent_id:parent};
+  let res=id?await sb.from('categories').update(payload).eq('id',id):await sb.from('categories').insert(payload);
+  if(res.error) return toast('Ошибка: '+res.error.message);
+  closeModal(); toast('Готово'); await loadFamily();
+}
+async function deleteCat(id){
+  if(!confirm('Удалить категорию? Подкатегории тоже удалятся, операции останутся без категории.'))return;
+  const {error}=await sb.from('categories').delete().eq('id',id); if(error)return toast(error.message);
+  closeModal(); await loadFamily(); }
+
+/* =====================================================================
+   ЭКРАН: СЕМЬЯ
+   ===================================================================== */
+function viewFamily(){
+  const v=$('#view');
+  const isOwner=S.role==='owner';
+  v.innerHTML=`<div class="page-head"><div><h2>Семья</h2><div class="sub">${esc(S.family.name)}</div></div></div>
+    <div class="card" style="padding:18px;margin-bottom:16px">
+      <div class="spread"><div><div class="muted" style="font-size:12.5px;font-weight:600;text-transform:uppercase">Код приглашения</div>
+        <div class="muted" style="font-size:13px;margin-top:2px">Поделитесь, чтобы пригласить участника</div></div></div>
+      <div class="code-box" style="margin-top:12px" onclick="copyCode()">${esc(S.family.invite_code)}</div>
+      <button class="btn full" style="margin-top:10px" onclick="copyCode()">📋 Скопировать код</button>
+    </div>
+    <div class="card list" id="mem-list"></div>
+    <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
+      <button class="btn" onclick="go('settings')">⚙️ Настройки</button>
+      ${!isOwner?`<button class="btn danger" onclick="leaveFamily()">Покинуть семью</button>`:''}
+    </div>`;
+  $('#mem-list').innerHTML=S.members.map(m=>{
+    const me=m.user_id===S.user.id;
+    const roleNames={owner:'Владелец',adult:'Взрослый',child:'Ограниченный'};
+    return `<div class="lrow">
+      <div class="ava" style="background:${m.profile?.avatar_color||'#5b5bd6'}22;color:${m.profile?.avatar_color||'#5b5bd6'}">${esc((memberName(m.user_id)[0]||'?').toUpperCase())}</div>
+      <div class="grow"><div class="t1">${esc(memberName(m.user_id))}${me?' (вы)':''}</div><div class="t2">${esc(m.profile?.email||'')}</div></div>
+      ${isOwner&&!me?`<select class="input sm" style="width:auto;padding:7px 10px;font-size:13px" onchange="changeRole('${m.id}',this.value)">
+          <option value="adult" ${m.role==='adult'?'selected':''}>Взрослый</option>
+          <option value="child" ${m.role==='child'?'selected':''}>Ограниченный</option>
+        </select>
+        <button class="btn ghost sm" onclick="removeMember('${m.id}','${esc(memberName(m.user_id))}')">✕</button>`
+       :`<span class="role ${m.role}">${roleNames[m.role]}</span>`}
+    </div>`;
+  }).join('');
+}
+function copyCode(){ navigator.clipboard?.writeText(S.family.invite_code).then(()=>toast('Код скопирован'),()=>toast(S.family.invite_code)); }
+async function changeRole(memberId,role){
+  const {error}=await sb.from('family_members').update({role}).eq('id',memberId);
+  if(error)return toast('Ошибка: '+error.message); toast('Роль обновлена'); await loadFamily();
+}
+async function removeMember(memberId,name){
+  if(!confirm('Удалить '+name+' из семьи?'))return;
+  const {error}=await sb.from('family_members').delete().eq('id',memberId);
+  if(error)return toast(error.message); toast('Участник удалён'); await loadFamily();
+}
+async function leaveFamily(){
+  if(!confirm('Покинуть семью? Вы потеряете доступ к её данным.'))return;
+  const me=S.members.find(m=>m.user_id===S.user.id);
+  const {error}=await sb.from('family_members').delete().eq('id',me.id);
+  if(error)return toast(error.message);
+  S.famId=null; localStorage.removeItem('famId'); await boot();
+}
+
+/* =====================================================================
+   ЭКРАН: НАСТРОЙКИ
+   ===================================================================== */
+function viewSettings(){
+  const v=$('#view'); const dark=document.documentElement.dataset.theme==='dark';
+  v.innerHTML=`<div class="page-head"><div><h2>Настройки</h2></div></div>
+    <div class="card" style="padding:6px 0;margin-bottom:16px">
+      <div class="lrow"><div class="grow"><div class="t1">Профиль</div><div class="t2">${esc(S.profile.full_name||'')} · ${esc(S.user.email)}</div></div></div>
+      <div class="lrow"><div class="grow"><div class="t1">Текущая семья</div><div class="t2">${esc(S.family.name)} · валюта ${esc(S.family.base_currency)}</div></div></div>
+      <div class="lrow"><div class="grow"><div class="t1">Ваша роль</div></div><span class="role ${S.role}">${({owner:'Владелец',adult:'Взрослый',child:'Ограниченный'})[S.role]}</span></div>
+      <div class="lrow"><div class="grow"><div class="t1">Тёмная тема</div><div class="t2">Светлое / тёмное оформление</div></div>
+        <button class="btn sm" onclick="toggleTheme()">${dark?'☀️ Светлая':'🌙 Тёмная'}</button></div>
+    </div>
+    <div class="card" style="padding:6px 0;margin-bottom:16px">
+      ${S.families.length>1?`<div class="lrow"><div class="grow"><div class="t1">Сменить семью</div></div>
+        <select class="input sm" style="width:auto" onchange="onFamilyChange(this.value)">${S.families.map(f=>`<option value="${f.id}" ${f.id===S.famId?'selected':''}>${esc(f.name)}</option>`).join('')}</select></div>`:''}
+      <div class="lrow" onclick="newFamilyPrompt()" style="cursor:pointer"><div class="grow"><div class="t1">＋ Создать ещё одну семью</div></div></div>
+      <div class="lrow" onclick="joinFamilyPrompt()" style="cursor:pointer"><div class="grow"><div class="t1">＋ Войти в семью по коду</div></div></div>
+    </div>
+    <button class="btn danger full" onclick="signOut()">Выйти из аккаунта</button>
+    <p class="muted" style="text-align:center;margin-top:20px;font-size:12px">Семейный финансовый менеджер · данные защищены RLS Supabase</p>`;
+}
+function newFamilyPrompt(){
+  $('#modal-body').innerHTML=`<button class="btn ghost sm modal-x" onclick="closeModal()">✕</button><h3>Новая семья</h3>
+    <div class="field"><label>Название</label><input id="nf-name" class="input"></div>
+    <div class="field"><label>Валюта</label><select id="nf-cur" class="input"><option>USD</option><option>EUR</option><option>UZS</option><option>RUB</option><option>KZT</option><option>GBP</option></select></div>
+    <button class="btn primary full" onclick="createExtraFamily()">Создать</button>`;
+  showModal();
+}
+async function createExtraFamily(){
+  const name=$('#nf-name').value.trim(); if(!name)return toast('Введите название');
+  const {data,error}=await sb.rpc('create_family',{p_name:name,p_currency:$('#nf-cur').value});
+  if(error)return toast(error.message); closeModal(); S.famId=data; localStorage.setItem('famId',data); await boot();
+}
+function joinFamilyPrompt(){
+  $('#modal-body').innerHTML=`<button class="btn ghost sm modal-x" onclick="closeModal()">✕</button><h3>Войти по коду</h3>
+    <div class="field"><label>Код приглашения</label><input id="jf-code" class="input" style="text-transform:uppercase"></div>
+    <div class="field"><label>Ваше имя</label><input id="jf-name" class="input"></div>
+    <button class="btn primary full" onclick="joinExtraFamily()">Присоединиться</button>`;
+  showModal();
+}
+async function joinExtraFamily(){
+  const code=$('#jf-code').value.trim(); if(!code)return toast('Введите код');
+  const {data,error}=await sb.rpc('join_family',{p_code:code,p_display_name:$('#jf-name').value.trim()||null});
+  if(error)return toast(error.message); closeModal(); S.famId=data; localStorage.setItem('famId',data); await boot();
+}
+
+/* =====================================================================
+   ТЕМА / МОДАЛКА
+   ===================================================================== */
+function applyTheme(t){ document.documentElement.dataset.theme=t; localStorage.setItem('theme',t);
+  const btn=$('#theme-btn'); if(btn) btn.textContent=t==='dark'?'☀️':'🌙';
+  // перерисовать графики под новую тему
+  if(S.view==='dashboard'&&S.user) render(); }
+function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'); if(S.view==='settings')render(); }
+function showModal(){ $('#modal-bg').classList.add('show'); }
+function closeModal(){ $('#modal-bg').classList.remove('show'); }
+$('#modal-bg').addEventListener('click',e=>{ if(e.target.id==='modal-bg') closeModal(); });
+
+/* =====================================================================
+   СТАРТ
+   ===================================================================== */
+applyTheme(localStorage.getItem('theme')||'light');
+sb.auth.onAuthStateChange((event)=>{ if(event==='SIGNED_OUT'){ showScreen('auth'); } });
+(async function init(){
+  if(SUPABASE_URL.includes('YOUR-PROJECT')){
+    authMsg('⚠️ Не задан конфиг. Впишите SUPABASE_URL и SUPABASE_ANON_KEY в начало <script> в index.html.','err');
+    showScreen('auth'); return;
+  }
+  const {data:{session}}=await sb.auth.getSession();
+  if(session) await boot(); else showScreen('auth');
+})();
+</script>
+</body>
+</html>
